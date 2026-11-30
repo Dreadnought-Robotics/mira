@@ -26,7 +26,7 @@ Please refer to the repository Wiki for detailed usage instructions and document
 Packages to install:
 ```
 # Install uv
-curl -LsSf https://astral.sh/uv/install.sh | less
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Clone the repository
 git clone https://github.com/Dreadnought-Robotics/mira.git
