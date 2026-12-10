@@ -93,8 +93,10 @@ fix-vscode:
 validate-all:
 	@python3 mira.py validate-all
 
+# make camera_zed          -> ZED on the default USB port
+# make camera_zed PICK=1   -> choose the camera / USB port from a list
 camera_zed:
-	@python3 mira.py camera zed
+	@python3 mira.py camera zed $(if $(PICK),pick)
 
 camera_bottomcam:
 	@python3 mira.py camera bottomcam
