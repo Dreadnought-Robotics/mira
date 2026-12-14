@@ -1,6 +1,7 @@
 """Shared ImageSource abstraction for file://, rtsp://, ros2://, and camera:// URIs."""
 
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -24,25 +25,67 @@ class ImageSource:
 
 
 class OpenCVSource(ImageSource):
-    """OpenCV VideoCapture — handles rtsp://, rtsps://, and file:// video."""
+    """OpenCV VideoCapture — handles rtsp://, rtsps://, camera index and file:// video.
+
+    Live sources (rtsp, camera, /dev/video*) are read by a background thread that
+    keeps only the newest frame, so a slow consumer never falls behind the stream.
+    Video files are still read frame by frame, in order.
+    """
+
+    WAIT_S = 1.0  # max time grab() waits for a new frame before returning None
 
     def __init__(self, uri: str, logger=None):
         path = uri[len("file://"):] if uri.startswith("file://") else uri
+        if path.isdigit():  # camera://N -> OpenCV needs the int index, not "N"
+            path = int(path)
+        self._live = isinstance(path, int) or path.startswith(("rtsp://", "rtsps://", "/dev/"))
         self._cap = cv2.VideoCapture(path)
+        self._frame: Optional[np.ndarray] = None
+        self._cond = threading.Condition()
+        self._running = False
+        self._thread = None
         if not self._cap.isOpened():
             if logger:
                 logger.error(f"Cannot open video source: {uri}")
-        elif logger:
+            return
+        if logger:
             logger.info(f"Opened video source: {uri}")
+        if self._live:
+            self._running = True
+            self._thread = threading.Thread(target=self._reader, daemon=True)
+            self._thread.start()
+
+    def _reader(self):
+        # Keep pulling frames off the stream; overwrite so only the newest is kept.
+        while self._running:
+            ret, frame = self._cap.read()
+            if not ret:
+                time.sleep(0.01)
+                continue
+            with self._cond:
+                self._frame = frame
+                self._cond.notify_all()
 
     def grab(self) -> Optional[np.ndarray]:
-        ret, frame = self._cap.read()
-        return frame if ret else None
+        if not self._live:
+            ret, frame = self._cap.read()
+            return frame if ret else None
+        # Return the newest frame, each frame only once; wait briefly if none is new yet.
+        with self._cond:
+            if self._frame is None:
+                self._cond.wait(timeout=self.WAIT_S)
+            frame, self._frame = self._frame, None
+        return frame
 
     def is_open(self) -> bool:
         return self._cap.isOpened()
 
     def release(self):
+        self._running = False
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+            if self._thread.is_alive():
+                return  # reader stuck inside read(); don't release under it
         self._cap.release()
 
 
