@@ -5,15 +5,15 @@
     <Sequence name="MainSequence">        <!-- this is the sequence which has children-->
       <Arm/>
       <Sleep msec="1000"/>
-      <DiveTo depth="0.5"/>               <!-- sink, 1500 near target; ALT_HOLD holds -->
-      <SetForward value="1600"/>
+      <DiveTo depth="0.8"/>               <!-- sink, 1500 near target; ALT_HOLD holds -->
+      <SetForward value="1650"/>
       <ReactiveFallback name="Supervisor">
         <ReactiveSequence name="FlareMode">
           <IsFlareDetected/>
           <EnterFlareMode/>
         </ReactiveSequence>
         <ReactiveSequence name="GateMode">
-          <IsFlareGoneFor5s seconds="7.0"/>
+          <IsFlareGoneFor5s seconds="10.0"/>
           <IsGateDetected/>
           <EnterGateMode/>
         </ReactiveSequence>

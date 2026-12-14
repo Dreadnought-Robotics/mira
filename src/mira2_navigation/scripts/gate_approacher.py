@@ -36,8 +36,8 @@ STALE_S = 0.5          # detections older than this are ignored (sway 1500)
 CENTRE_X = 0.5         # image centre, as a fraction of the width
 
 PWM_NEUTRAL = 1500
-PWM_MIN = 1100
-PWM_MAX = 1900
+PWM_MIN = 1350
+PWM_MAX = 1650
 
 
 def clamp(v, lo, hi):
@@ -154,12 +154,13 @@ class GateApproacher(Node):
         # the error is worked out always (also when switched off) so it can be printed;
         # only fresh detections, only fractions -> no camera frame needed
         if self.detections_fresh():
-            for det in self.detections:
-                name = det.results[0].hypothesis.class_id if det.results else ""
-                if name == "gate":
-                    gate = det
-                    # + means gate is right of centre, - means left (range -0.5 .. +0.5)
-                    signed_error = det.bbox.center.position.x - CENTRE_X
+            gates = [d for d in self.detections
+                     if d.results and d.results[0].hypothesis.class_id == "gate"]
+            if gates:
+                # several gates in one frame (e.g. a reflection): steer on the most confident one
+                gate = max(gates, key=lambda d: d.results[0].hypothesis.score)
+                # + means gate is right of centre, - means left (range -0.5 .. +0.5)
+                signed_error = gate.bbox.center.position.x - CENTRE_X
 
         sway_cmd = None           # None = switched off, nothing published
         if self.active:           # only steer when activated by the behaviour tree
@@ -178,17 +179,18 @@ class GateApproacher(Node):
 
         if self.new_det:          # one terminal line per detection message (~4 Hz)
             self.new_det = False
-            self.print_status(signed_error, sway_cmd)
+            self.print_status(gate, signed_error, sway_cmd)
 
         if self.active and self.show_window:
             self.draw(gate, signed_error, sway_cmd)
 
-    def print_status(self, signed_error, sway_cmd):
+    def print_status(self, gate, signed_error, sway_cmd):
         if signed_error is None:
             what = "no gate"
         else:
             side = "RIGHT" if signed_error > 0 else "LEFT"
-            what = f"gate {side} of centre, err {signed_error:+.3f} -> move AUV {side}"
+            score = gate.results[0].hypothesis.score
+            what = f"gate {side} of centre (score {score:.2f}), err {signed_error:+.3f} -> move AUV {side}"
         sway = f"sway {sway_cmd}" if sway_cmd is not None else "sway not published (inactive)"
         self.get_logger().info(f"{what} | {sway}")
 

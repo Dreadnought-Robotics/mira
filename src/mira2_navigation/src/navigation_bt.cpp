@@ -11,7 +11,7 @@
 
 // A detection of a class counts as "present" if it was seen within this many
 // seconds. Debounces single-frame YOLO dropouts so modes don't thrash.
-static constexpr double DETECT_TIMEOUT = 0.4;
+static constexpr double DETECT_TIMEOUT = 1.0;
 
 // After a flare disappears, gate mode is blocked until the flare has been gone
 // this long (so we sit idle re-checking for the flare first).

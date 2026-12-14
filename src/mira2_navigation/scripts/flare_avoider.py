@@ -182,12 +182,13 @@ class FlareAvoider(Node):
         # the error is worked out always (also when switched off) so it can be printed;
         # only fresh detections, only fractions -> no camera frame needed
         if self.detections_fresh():
-            for det in self.detections:
-                name = det.results[0].hypothesis.class_id if det.results else ""
-                if name == "orange_flare":
-                    flare = det
-                    signed_error, status, fence = self.flare_error(
-                        det.bbox.center.position.x, det.bbox.size_x)
+            flares = [d for d in self.detections
+                      if d.results and d.results[0].hypothesis.class_id == "orange_flare"]
+            if flares:
+                # several flares in one frame (e.g. a reflection): react to the most confident one
+                flare = max(flares, key=lambda d: d.results[0].hypothesis.score)
+                signed_error, status, fence = self.flare_error(
+                    flare.bbox.center.position.x, flare.bbox.size_x)
 
         sway_cmd = None           # None = switched off, nothing published
         if self.active:           # only steer when activated by the behaviour tree
@@ -216,8 +217,9 @@ class FlareAvoider(Node):
             what = "no flare"
         else:
             cx, bw = flare.bbox.center.position.x, flare.bbox.size_x
+            score = flare.results[0].hypothesis.score
             side = "RIGHT" if cx > CENTRE_X else "LEFT"
-            where = f"flare {side} of centre (cx {cx:.2f}, width {bw:.3f})"
+            where = f"flare {side} of centre (cx {cx:.2f}, width {bw:.3f}, score {score:.2f})"
             if signed_error is None:          # case 3: close and outside the fences
                 what = f"{where}, avoided (passing beside us) -> hold"
             else:

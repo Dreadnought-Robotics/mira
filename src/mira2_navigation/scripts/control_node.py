@@ -60,6 +60,8 @@ class ControlNodeAdarsh(Node):                   # our node class
         self.create_subscription(Int16, '/cmd/thrust', self.thrust_cb, 10)
         # subscriber: latch sway (lateral) value
         self.create_subscription(Int16, '/cmd/sway', self.sway_cb, 10)
+        # subscriber: latch yaw value (localization search / pole approacher; 1500 = hold heading)
+        self.create_subscription(Int16, '/cmd/yaw', self.yaw_cb, 10)
         
         
         
@@ -88,6 +90,9 @@ class ControlNodeAdarsh(Node):                   # our node class
         if self.diving:                           # a manual thrust always wins over a dive
             self.diving = False
             self.get_logger().info("manual thrust received: dive cancelled")
+
+    def yaw_cb(self, msg):                        # /cmd/yaw
+        self.yaw = msg.data                       # latch yaw (no log: sent every loop)
 
     def sway_cb(self, msg):                       # /cmd/sway
         prev = self.lateral                       # remember previous sway
