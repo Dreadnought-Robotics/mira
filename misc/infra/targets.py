@@ -263,9 +263,39 @@ def target_view_rtsp_stream(rtsp_url: Optional[str] = None):
 
 CAMERA_OPTIONS = ["bottomcam", "frontcam", "auto", "zed"]
 
+def _list_usb_cameras() -> list:
+	"""Video capture devices as (bus_info, card, /dev/videoN), one per USB port.
+
+	bus_info (e.g. 'usb-3610000.usb-1.4') is what camera_driver's usb:// source matches on.
+	Read with the VIDIOC_QUERYCAP ioctl, so v4l2-ctl is not needed.
+	"""
+	import fcntl
+	import glob
+	import struct
+
+	VIDIOC_QUERYCAP = 0x80685600       # _IOR('V', 0, struct v4l2_capability) (104 bytes)
+	V4L2_CAP_VIDEO_CAPTURE = 0x00000001
+	cams, seen = [], set()
+	for dev in sorted(glob.glob("/dev/video*"), key=lambda d: int(re.sub(r"\D", "", d) or 0)):
+		try:
+			with open(dev, "rb", buffering=0) as f:
+				buf = fcntl.ioctl(f, VIDIOC_QUERYCAP, bytes(104))
+		except OSError:
+			continue
+		_driver, card, bus, _ver, _caps, dev_caps = struct.unpack("16s32s32sIII", buf[:92])
+		card = card.split(b"\0")[0].decode(errors="replace")
+		bus = bus.split(b"\0")[0].decode(errors="replace")
+		if not dev_caps & V4L2_CAP_VIDEO_CAPTURE or bus in seen:   # skip metadata nodes / duplicates
+			continue
+		seen.add(bus)
+		cams.append((bus, card, dev))
+	return cams
+
+
 @task("Launch a camera node (bottomcam | frontcam | auto | zed) — TUI if no arg")
-def target_camera(name: Optional[str] = None):
-	"""Launch a camera node.  name = bottomcam | frontcam | auto | zed"""
+def target_camera(name: Optional[str] = None, option: Optional[str] = None):
+	"""Launch a camera node.  name = bottomcam | frontcam | auto | zed
+	option 'pick' (zed only): choose the camera / USB port from a list."""
 	check_ros()
 	if not name:
 		name = tui_select(CAMERA_OPTIONS, title="Select Camera")
@@ -278,7 +308,22 @@ def target_camera(name: Optional[str] = None):
 	elif name == "frontcam":
 		run(f"{WS_SOURCE} && {GSTREAMER_FIX} && ros2 launch mira2_perception camera_front.launch.py")
 	elif name == "zed":
-		run(f"{WS_SOURCE} && {GSTREAMER_FIX} && ros2 launch mira2_perception camera_zed.launch")
+		source_arg = ""                 # default: the USB port set in camera_zed.launch
+		if option == "pick":
+			cams = _list_usb_cameras()
+			if not cams:
+				error("No video capture devices found under /dev/video*")
+				return
+			cam = tui_select(cams, title="Select ZED camera / USB port",
+			                 format_fn=lambda c: f"{c[1]}  |  port {c[0]}  |  {c[2]}")
+			if cam is None:
+				return
+			source_arg = f" image_source:=usb://{cam[0]}"
+			info(f"Using {cam[1]} on USB port {cam[0]} ({cam[2]})")
+		elif option:
+			error(f"Unknown option '{option}' (only 'pick')")
+			return
+		run(f"{WS_SOURCE} && {GSTREAMER_FIX} && ros2 launch mira2_perception camera_zed.launch{source_arg}")
 	else:
 		error(f"Unknown camera: '{name}'. Valid options: {', '.join(CAMERA_OPTIONS)}")
 

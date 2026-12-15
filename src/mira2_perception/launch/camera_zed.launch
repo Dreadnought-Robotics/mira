@@ -13,6 +13,8 @@
     <arg name="camera_frame_id" default="camera_front" />
     <!-- ZED publishes left+right side-by-side; select left half only -->
     <arg name="crop" default="0.0,0.0,0.5,1.0"/>
+    <!-- which USB port the ZED is on (v4l2 bus info); `make camera_zed PICK=1` lets you choose -->
+    <arg name="image_source" default="usb://usb-3610000.usb-1.4"/>
 
     <node pkg="camera_driver"
           exec="camera_driver_exe"
@@ -23,7 +25,7 @@
         <param name="frame_format"  value="$(var frame_format)"/>
         <param name="framerate"     value="$(var framerate)" />
         <param name="port" value="$(var port)"/>
-        <param name="image_source" value="usb://usb-3610000.usb-1.4" />
+        <param name="image_source" value="$(var image_source)" />
         <param name="camera_frame_id" value="$(var camera_frame_id)"/>
         <param name="crop" value="$(var crop)"/>
     </node>
