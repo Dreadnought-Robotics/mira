@@ -13,13 +13,13 @@ def generate_launch_description():
     # Declare launch arguments
     image_source_arg = DeclareLaunchArgument(
         'image_source',
-        default_value='ros2:///camera_front/image_raw',
+        default_value='rtsp://192.168.2.6:2000/image_rtsp',
         description='Input image topic'
     )
     
     model_name_arg = DeclareLaunchArgument(
         'model_name',
-        default_value='best.onnx',
+        default_value='nav_yolo_dec_2026.onnx',
         description='ONNX model filename'
     )
     
@@ -68,9 +68,7 @@ def generate_launch_description():
             'publish_image': LaunchConfiguration('publish_image'),
             'visualize': LaunchConfiguration('visualize'),
             'input_height': 640,
-            'input_width': 640,
-            'reject_reflections': True,
-            'reject_threshold': 0.5
+            'input_width': 640
         }]
     )
     
