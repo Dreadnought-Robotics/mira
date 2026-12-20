@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4"
+      main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <Sequence name="MainSequence">        <!-- this is the sequence which has children-->
+      <Arm/>
+      <Sleep msec="1000"/>
+      <DiveTo depth="0.8"/>               <!-- sink, 1500 near target; ALT_HOLD holds -->
+      <SetForward value="1650"/>
+      <ReactiveFallback name="Supervisor">
+        <ReactiveSequence name="FlareMode">
+          <IsFlareDetected/>
+          <EnterFlareMode/>
+        </ReactiveSequence>
+        <ReactiveSequence name="GateMode">
+          <IsFlareGoneFor5s seconds="10.0"/>
+          <IsGateDetected/>
+          <EnterGateMode/>
+        </ReactiveSequence>
+        <!-- nothing seen: keep going (forward/depth/heading stay latched), never disarm -->
+        <EnterIdle name="Idle"/>
+      </ReactiveFallback>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Action ID="Arm"
+            editable="true"/>
+    <Action ID="EnterFlareMode"
+            editable="true"/>
+    <Action ID="EnterGateMode"
+            editable="true"/>
+    <Action ID="EnterIdle"
+            editable="true"/>
+    <Condition ID="IsFlareDetected"
+               editable="true"/>
+    <Condition ID="IsFlareGoneFor5s"
+               editable="true">
+      <input_port name="seconds"
+                   default="5.0"/>
+    </Condition>
+    <Condition ID="IsGateDetected"
+               editable="true"/>
+    <Action ID="SetForward"
+            editable="true">
+      <input_port name="value"/>
+    </Action>
+    <Action ID="DiveTo"
+            editable="true">
+      <input_port name="depth"/>
+    </Action>
+  </TreeNodesModel>
+
+</root>
