@@ -272,7 +272,7 @@ def target_camera(name: Optional[str] = None):
 		if name is None:
 			return
 	if name == "auto":
-		run(f"{WS_SOURCE} && {GSTREAMER_FIX} && ros2 launch mira2_perception camera_auto.launch.py")
+		run(f"{WS_SOURCE} && {GSTREAMER_FIX} && ros2 launch mira2_perception camera_auto.launch")
 	elif name == "bottomcam":
 		run(f"{WS_SOURCE} && {GSTREAMER_FIX} && ros2 launch mira2_perception camera_bottom.launch.py")
 	elif name == "frontcam":
