@@ -91,6 +91,7 @@ def _build_autocomplete_parser() -> argparse.ArgumentParser:
 	# camera — complete with known camera names
 	sp = sub.add_parser("camera")
 	sp.add_argument("name", nargs="?", choices=CAMERA_OPTIONS)
+	sp.add_argument("option", nargs="?", choices=["pick"])
 
 	# alt-master — complete with /dev/ device paths
 	sp = sub.add_parser("alt-master")
@@ -200,7 +201,7 @@ def main():
 
 	# camera  — optional name as positional arg
 	if cmd == "camera":
-		target_camera(rest[0] if rest else None)
+		target_camera(rest[0] if rest else None, rest[1] if len(rest) > 1 else None)
 		return
 
 	# alt-master / alt_master  — optional port as positional arg
