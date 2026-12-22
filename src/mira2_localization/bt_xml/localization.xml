@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4"
+      main_tree_to_execute="MainTree">
+
+  <!-- Pole ids (used everywhere below and on /activate_pole_approacher):
+       0 = approacher off, 1 = yellow pole, 2 = blue pole, 3 = red pole -->
+
+  <BehaviorTree ID="MainTree">
+    <Sequence name="MainSequence">
+      <!-- order to bump the poles: change only this line -->
+      <Script name="SetOrder" code="first:=1; second:=2; third:=3"/>
+
+      <!-- same start as the navigation task -->
+      <Arm/>
+      <Sleep msec="1000"/>
+      <DiveTo depth="0.7"/>
+
+      <SubTree ID="HitPole" name="HitFirst"  target="{first}"/>
+      <SubTree ID="HitPole" name="HitSecond" target="{second}"/>
+      <SubTree ID="HitPole" name="HitThird"  target="{third}"/>
+
+      <!-- all three poles bumped: disarm (AUV floats up) -->
+      <Disarm/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- One pole: keep trying until it is bumped. -->
+  <BehaviorTree ID="HitPole">
+    <RetryUntilSuccessful num_attempts="-1">
+      <Sequence name="Attempt">
+
+        <!-- 1. Find the target pole -->
+        <Fallback name="FindTarget">
+          <!-- yaw right until the target is seen (SUCCESS) or time runs out (FAILURE) -->
+          <SearchYaw target="{target}" yaw="1560" seconds="15.0"/>
+
+          <!-- target not found: go near the widest pole seen during the search, sway right,
+               then fail this attempt so the search starts again.
+               (no pole seen at all: PickSeenPole fails -> search again; to be handled later) -->
+          <ForceFailure>
+            <Sequence name="GetCloserToOtherPole">
+              <PickSeenPole pole="{other}"/>
+              <SearchYaw target="{other}" yaw="1560" seconds="15.0"/>
+              <ReactiveSequence name="ApproachOther">
+                <IsPoleSeen target="{other}" lost_timeout="1.0"/>
+                <ApproachPole target="{other}" close_width="0.4"/>   <!-- safe_width -->
+              </ReactiveSequence>
+              <SwayFor value="1550" seconds="3.0"/>
+            </Sequence>
+          </ForceFailure>
+        </Fallback>
+
+        <!-- 2. Approach: pole_approacher yaw-centres first, then surges.
+                Target unseen for lost_timeout -> approacher off -> FAILURE -> search again -->
+        <ReactiveSequence name="ApproachTarget">
+          <IsPoleSeen target="{target}" lost_timeout="1.0"/>
+          <ApproachPole target="{target}" close_width="0.4"/>
+        </ReactiveSequence>
+
+        <!-- 3. Bump blind, then back off and step right before the next pole -->
+        <ForwardFor name="BlindBump" value="1700" seconds="3.0"/>
+        <ForwardFor name="BackOff"   value="1500" seconds="2.0"/>
+        <SwayFor    name="StepRight" value="1550" seconds="0.0"/>
+      </Sequence>
+    </RetryUntilSuccessful>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Action ID="Arm"
+            editable="true"/>
+    <Action ID="Disarm"
+            editable="true"/>
+    <Action ID="DiveTo"
+            editable="true">
+      <input_port name="depth"/>
+    </Action>
+    <Action ID="SearchYaw"
+            editable="true">
+      <input_port name="target">pole id 1-3</input_port>
+      <input_port name="yaw"
+                  default="1560">yaw PWM while searching (>1500 = right)</input_port>
+      <input_port name="seconds"
+                  default="15.0">give up after this long</input_port>
+    </Action>
+    <Action ID="PickSeenPole"
+            editable="true">
+      <output_port name="pole">id of the widest pole seen during the last search</output_port>
+    </Action>
+    <Condition ID="IsPoleSeen"
+               editable="true">
+      <input_port name="target">pole id 1-3</input_port>
+      <input_port name="lost_timeout"
+                  default="1.0">seen within this many seconds</input_port>
+    </Condition>
+    <Action ID="ApproachPole"
+            editable="true">
+      <input_port name="target">pole id 1-3</input_port>
+      <input_port name="close_width"
+                  default="0.7">SUCCESS when box width / image width reaches this</input_port>
+    </Action>
+    <Action ID="ForwardFor"
+            editable="true">
+      <input_port name="value"
+                  default="1600">forward PWM</input_port>
+      <input_port name="seconds"
+                  default="3.0">then forward back to 1500</input_port>
+    </Action>
+    <Action ID="SwayFor"
+            editable="true">
+      <input_port name="value"
+                  default="1550">sway PWM (>1500 = right)</input_port>
+      <input_port name="seconds"
+                  default="2.0">then sway back to 1500</input_port>
+    </Action>
+    <SubTree ID="HitPole"
+             editable="true">
+      <input_port name="target">pole id 1-3</input_port>
+    </SubTree>
+  </TreeNodesModel>
+
+</root>
